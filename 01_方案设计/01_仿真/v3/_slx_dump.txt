@@ -1,0 +1,136 @@
+=== 顶层块 (35 个) ===
+C_374uF        pos=[619 230 661 275] ori=down
+Ctrl           pos=[1230 -250 1340 -20] ori=right
+D_BODY         pos=[423 230 447 265] ori=up
+GND            pos=[270 355 310 385] ori=down
+GateH_conv     pos=[230 20 260 40] ori=down
+GateL_conv     pos=[345 206 360 224] ori=left
+IL_conv        pos=[645 110 665 130] ori=right
+IL_sen         pos=[565 125 590 145] ori=right
+Iout_conv      pos=[920 -5 945 25] ori=right
+Iout_sen       pos=[820 95 845 115] ori=right
+L_10uH         pos=[465 115 515 155] ori=right
+Q_HS           pos=[219 110 266 130] ori=down
+Q_LS           pos=[295 194 315 236] ori=left
+R_fault        pos=[1164 235 1186 270] ori=down
+R_load1        pos=[880 205 920 235] ori=down
+R_load2        pos=[1314 235 1346 285] ori=down
+R_shunt        pos=[735 151 775 179] ori=right
+SW_ctrl        pos=[1435 130 1450 150] ori=left
+SW_fault       pos=[1165 145 1205 185] ori=up
+SW_fault_ctrl  pos=[1435 195 1450 215] ori=left
+SW_load        pos=[1320 145 1360 185] ori=up
+Solver         pos=[130 360 190 380] ori=up
+Step_fault     pos=[1480 195 1505 215] ori=left
+Step_load      pos=[1480 130 1505 150] ori=left
+TW_Duty        pos=[1405 -190 1480 -170] ori=right
+TW_Fault       pos=[1405 -145 1480 -125] ori=right
+TW_IL          pos=[675 110 755 130] ori=right
+TW_Iout        pos=[975 -5 1075 25] ori=right
+TW_PWM_H       pos=[1405 -235 1480 -215] ori=right
+TW_PWM_L       pos=[1405 -55 1480 -35] ori=right
+TW_Vout        pos=[1070 255 1160 275] ori=down
+TW_Vref        pos=[1405 -100 1480 -80] ori=right
+Vin_12V        pos=[150 220 170 250] ori=down
+Vout_conv      pos=[1055 195 1075 225] ori=right
+Vout_sen       pos=[977 170 1008 195] ori=down
+
+=== Ctrl 内部块 (63 个) ===
+Ctrl           pos=[1230 -250 1340 -20] ori=right
+Vout           pos=[20 40 50 60] ori=right
+Iout           pos=[20 460 50 480] ori=right
+C_Ioc          pos=[400 240 440 260] ori=right
+Carrier        pos=[960 205 1000 225] ori=right
+CmpPWM         pos=[1030 195 1060 215] ori=right
+DelayH         pos=[1160 190 1200 210] ori=right
+DelayL         pos=[1160 310 1200 330] ori=right
+DetectRise     pos=[560 520 600 540] ori=right
+Dff            pos=[400 160 440 180] ori=right
+DlimErr        pos=[680 45 710 75] ori=right
+DlimSat        pos=[710 170 750 190] ori=right
+DutyDelay      pos=[960 130 1000 150] ori=right
+DutyQ_g1       pos=[850 130 870 150] ori=right
+DutyQ_g2       pos=[910 130 930 150] ori=right
+DutyQ_r        pos=[880 130 900 150] ori=right
+FastDelay      pos=[250 510 290 530] ori=right
+FastOC         pos=[310 510 350 530] ori=right
+FaultD         pos=[850 510 880 530] ori=right
+FaultOut       pos=[800 510 820 530] ori=right
+Gain10H        pos=[1310 190 1350 210] ori=right
+Gain10L        pos=[1310 310 1350 330] ori=right
+GateEnable     pos=[800 560 820 580] ori=right
+GateEnableD    pos=[850 560 880 580] ori=right
+IoutADC        pos=[190 450 230 470] ori=right
+IoutFilt       pos=[90 450 150 470] ori=right
+IoutQ_g1       pos=[250 450 270 470] ori=right
+IoutQ_g2       pos=[310 450 330 470] ori=right
+IoutQ_r        pos=[280 450 300 470] ori=right
+KpIlim         pos=[550 240 590 260] ori=right
+LatchCmp       pos=[720 510 760 530] ori=right
+LimitReset     pos=[740 45 780 85] ori=right
+MinDuty        pos=[790 120 820 160] ori=right
+NOT1           pos=[1160 250 1180 270] ori=right
+NotFault       pos=[560 560 580 580] ori=right
+NotLatch       pos=[770 560 790 580] ori=right
+ORFault        pos=[500 524 530 556] ori=right
+OVP            pos=[400 550 450 590] ori=right
+PI             pos=[450 47 540 98] ori=right
+ProdGateH      pos=[1400 190 1440 230] ori=right
+ProdGateL      pos=[1400 310 1440 350] ori=right
+PwmConv        pos=[1080 195 1120 215] ori=right
+Ramp           pos=[90 120 140 140] ori=right
+RetryCnt_sum   pos=[640 515 670 545] ori=right
+RetryCnt_z     pos=[610 560 650 580] ori=right
+SlowOC         pos=[400 450 450 490] ori=right
+SumDlim        pos=[640 175 670 205] ori=right
+SumErr         pos=[380 55 410 85] ori=right
+SumIoc         pos=[480 235 510 265] ori=right
+SwitchH        pos=[1240 190 1270 210] ori=right
+SwitchL        pos=[1240 310 1270 330] ori=right
+VoutADC        pos=[190 50 230 70] ori=right
+VoutFilt       pos=[90 50 150 70] ori=right
+VoutQ_g1       pos=[250 50 270 70] ori=right
+VoutQ_g2       pos=[310 50 330 70] ori=right
+VoutQ_r        pos=[280 50 300 70] ori=right
+VrefSat        pos=[190 120 230 140] ori=right
+Zero           pos=[1160 370 1200 390] ori=right
+GateH          pos=[1500 190 1530 210] ori=right
+Duty           pos=[1500 130 1530 150] ori=right
+Fault          pos=[1500 370 1530 390] ori=right
+VrefSoft       pos=[1500 230 1530 250] ori=right
+GateL          pos=[1500 310 1530 330] ori=right
+
+=== 功率级参数 ===
+Vin_12V    dc_voltage   = 12
+Q_HS       Rds          = 0.027
+Q_LS       Rds          = 0.027
+D_BODY     Vf           = 0.7
+L_10uH     l            = 10e-6
+C_374uF    c            = 374e-6
+R_shunt    R            = 0.03
+R_load1    R            = 3.333333333
+R_load2    R            = 3.333333333
+R_fault    R            = 1.111111111
+
+=== Ctrl 掩码参数 ===
+Vref       = 5
+f_sw       = 200000
+f_ctrl     = 20000
+Kp         = 0.048
+Ki         = 90.5
+Tss        = 0.01
+I_oc       = 3.6
+I_sc       = 4.5
+I_sc_fast  = 4.5
+V_ov       = 5.5
+Kp_ilim    = 0.6
+Vin_nom    = 12
+t_dead     = 2e-07
+t_fast     = 1e-07
+RetryMax   = 3
+
+=== 模型配置 ===
+Solver     = ode23tb
+RelTol     = 1e-3
+MaxStep    = 1e-7
+StopTime   = 0.02

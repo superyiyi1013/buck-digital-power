@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buck 数字电源 上位机</title>
+  <link rel="stylesheet" href="vendor/uplot.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="sticky-head">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Buck 数字电源 上位机</h1>
+        <span id="fwVersion" class="brand-sub" title="固件版本（来自启动横幅）">固件 --</span>
+      </div>
+      <div class="status-cluster" aria-label="运行状态">
+        <span id="kpiState" class="pill neutral" title="设备运行态">运行 未知</span>
+        <span id="streamState" class="pill neutral" title="实时流档位">实时流 关闭</span>
+        <span id="aiState" class="pill neutral" title="AI 控制授权状态">AI 只读</span>
+      </div>
+      <div class="conn-box" id="connBox">
+        <span id="connStatus" class="pill neutral" title="未选择串口">串口 未连接</span>
+        <span class="conn-offline" id="connOffline">
+          <select id="portSelect" title="已授权串口（Chrome/Edge Web Serial getPorts）">
+            <option value="">已授权串口</option>
+          </select>
+          <button id="btnConnectSelected" class="btn primary">连接</button>
+          <button id="btnConnectNew" class="btn small" title="首次使用需在浏览器弹窗中授权串口">授权新串口</button>
+        </span>
+        <span class="conn-online" id="connOnline">
+          <span id="connLabel" class="conn-label">--</span>
+          <button id="btnDisconnect" class="btn">断开</button>
+        </span>
+      </div>
+    </header>
+
+    <div id="aiArmBar" class="ai-bar hidden" role="status">
+      <span class="ai-bar-dot" aria-hidden="true"></span>
+      <strong>AI 控制已开启</strong>
+      <span id="aiBarLimit" class="ai-bar-limit">上限 5.00 V</span>
+      <span class="ai-bar-note">AI 可执行：设定电压 / 启动 / 停止 / 复位 / 实时流 / 捕获；校准命令永远禁止；停止始终优先</span>
+      <button id="btnAiRevoke" class="btn small">撤销授权</button>
+    </div>
+
+    <div id="faultBanner" class="alert-bar danger hidden" role="alert">
+      <span id="faultBannerText"></span>
+      <span id="faultStale" class="alert-stale hidden"></span>
+      <span class="alert-actions">
+        <button class="btn small" data-cmd="stat">查询状态</button>
+        <button class="btn small danger" data-cmd="reset">复位</button>
+      </span>
+    </div>
+
+    <div id="unsupportedHint" class="banner warn hidden">
+      当前浏览器不支持 Web Serial API。请使用桌面版 Chrome / Edge（≥89），并通过
+      <code>http://localhost:8000</code> 或 HTTPS 访问本页面。
+    </div>
+  </div>
+
+  <section class="kpi-strip" aria-label="关键读数">
+    <div class="kpi-primary">
+      <div class="readout kpi-v">
+        <span class="readout-label"><i class="swatch"></i>电压 V</span>
+        <span id="dashV" class="readout-value">--</span>
+      </div>
+      <div class="readout kpi-i">
+        <span class="readout-label"><i class="swatch"></i>电流 I</span>
+        <span id="dashI" class="readout-value">--</span>
+      </div>
+      <div class="kpi-state">
+        <span id="statusFresh" class="hint">状态 --</span>
+        <button id="btnQueryState" class="btn small" data-cmd="stat" title="向固件查询一次状态（流期间 1 Hz 状态行暂停时使用）">查询状态</button>
+      </div>
+    </div>
+    <div class="kpi-secondary">
+      <div class="kpi">
+        <span class="kpi-label">输出功率 Pout</span>
+        <span id="dashP" class="kpi-value">--</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">占空比 D</span>
+        <span id="dashD" class="kpi-value">--</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">温度 NTC</span>
+        <span id="dashTemp" class="kpi-value">--</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">设定值 Vref</span>
+        <span id="dashVref" class="kpi-value">--</span>
+      </div>
+    </div>
+    <div class="kpi-meta">
+      <span id="dashSource" class="hint">--</span>
+    </div>
+  </section>
+
+  <main class="layout">
+    <section class="col left" aria-label="操作台">
+      <section class="group" id="grpRun" aria-label="设定与启停">
+        <header class="group-head">
+          <h2>设定与启停</h2>
+          <span class="hint" id="runHint">先连接串口</span>
+        </header>
+        <div class="setpoint">
+          <label for="setInput">设定电压（3300–5000 mV）</label>
+          <div class="setpoint-row">
+            <span class="input-suffix">
+              <input id="setInput" type="number" min="3300" max="5000" step="10" value="5000" inputmode="numeric" aria-describedby="setError">
+              <span class="suffix">mV</span>
+            </span>
+            <button id="btnSetDown" class="btn small step-btn" data-step="-100" aria-label="减小 100 mV">−</button>
+            <button id="btnSetUp" class="btn small step-btn" data-step="100" aria-label="增加 100 mV">+</button>
+            <button id="btnSet" class="btn">设定</button>
+          </div>
+          <div class="quick-row">
+            <button class="btn small chip" data-set="3300">3.3 V</button>
+            <button class="btn small chip" data-set="4000">4.0 V</button>
+            <button class="btn small chip" data-set="5000">5.0 V</button>
+          </div>
+          <div class="setpoint-echo" id="setEcho">设定 --</div>
+          <p class="field-error hidden" id="setError" role="alert"></p>
+        </div>
+        <div class="run-row">
+          <button id="btnStart" class="btn primary lg" data-cmd="start">启动</button>
+          <button id="btnStop" class="btn danger lg" data-cmd="stop">停止</button>
+          <button id="btnReset" class="btn" data-cmd="reset">复位</button>
+        </div>
+        <details class="more">
+          <summary class="btn small">调试命令</summary>
+          <div class="menu">
+            <button class="btn small" data-cmd="stat">状态</button>
+            <button class="btn small" data-cmd="raw">原始值</button>
+            <button class="btn small" data-cmd="diag">固件诊断</button>
+            <button class="btn small" data-cmd="help">帮助</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="group" id="grpAcq" aria-label="采集">
+        <header class="group-head">
+          <h2>采集</h2>
+          <span class="hint">捕获 2048 点 · 预触发 25%</span>
+        </header>
+        <ol class="steps" id="capSteps">
+          <li class="step" data-step="1">
+            <span class="step-idx">1</span>
+            <div class="step-body">
+              <div class="field-row">
+                <label for="capTrig">触发源</label>
+                <select id="capTrig">
+                  <option value="now">立即（下一采样触发）</option>
+                  <option value="start">启动（进入软启动）</option>
+                  <option value="stop">停止（转入停止态）</option>
+                  <option value="fault">故障（首次故障置位）</option>
+                </select>
+              </div>
+            </div>
+          </li>
+          <li class="step" data-step="2">
+            <span class="step-idx">2</span>
+            <div class="step-body">
+              <div class="cap-arm-row">
+                <button id="btnCapArm" class="btn">布防捕获</button>
+                <button id="btnCapAbort" class="btn">中止捕获</button>
+              </div>
+              <div class="cap-status-row">
+                <span id="capStatus" class="pill neutral">空闲</span>
+                <span id="capRaw" class="mono-dim" title="固件协议原文">CAP IDLE</span>
+                <button id="btnCapStatus" class="btn small ghost" data-cmd="cap status" title="向固件查询捕获状态">刷新</button>
+              </div>
+            </div>
+          </li>
+          <li class="step" data-step="3">
+            <span class="step-idx">3</span>
+            <div class="step-body">
+              <div class="cap-dump-row">
+                <button id="btnCapDump" class="btn">上传捕获</button>
+                <span class="hint" id="capProgressText">未上传</span>
+              </div>
+              <div class="progress hidden" id="capProgressWrap" aria-hidden="true"><div id="capProgress" class="progress-fill" style="width:0%"></div></div>
+            </div>
+          </li>
+        </ol>
+        <div class="rec-row">
+          <button id="btnRecToggle" class="btn">开始记录</button>
+          <span class="rec-summary" id="recSummary">
+            <span id="recDot" class="rec-dot" aria-hidden="true"></span>
+            <span id="recState">未记录</span>
+          </span>
+          <button id="btnRecExport" class="btn">导出实时流 CSV</button>
+        </div>
+      </section>
+
+      <section class="group" id="aiBridgeCard" aria-label="AI 桥">
+        <header class="group-head">
+          <h2>AI 桥</h2>
+          <span id="bridgeStatus" class="pill neutral" title="">未连接</span>
+        </header>
+        <div id="bridgeMsg" class="inline-note hidden">
+          <span id="bridgeMsgText"></span>
+          <span class="inline-note-actions">
+            <button id="btnBridgeRetry" class="btn small">重试</button>
+            <button id="btnBridgeTakeover" class="btn small">重新接管</button>
+          </span>
+        </div>
+        <div class="ai-row">
+          <button id="btnAiArm" class="btn">开启 AI 控制</button>
+          <label for="aiMaxVref" title="AI 设定上限（3300–5000 mV）">AI 电压上限</label>
+          <span class="input-suffix">
+            <input id="aiMaxVref" type="number" min="3300" max="5000" step="50" value="5000">
+            <span class="suffix">mV</span>
+          </span>
+        </div>
+        <div id="aiConfirm" class="ai-confirm hidden">
+          <p class="ai-confirm-title">确认把控制权交给 AI？</p>
+          <ul class="ai-confirm-list">
+            <li>可执行：设定电压（受上方上限约束）、启动、停止、复位、实时流开关、捕获布防/上传/中止</li>
+            <li>永远禁止：校准命令（cal）</li>
+            <li>随时撤销：点击「撤销授权」，或你自己执行停止/复位、串口断开、页面关闭</li>
+          </ul>
+          <div class="ai-confirm-actions">
+            <button id="btnAiConfirm" class="btn primary small">确认开启</button>
+            <button id="btnAiCancel" class="btn small">取消</button>
+          </div>
+        </div>
+        <div class="hint" id="aiLastCmd">最近 AI 命令：--</div>
+        <details class="more">
+          <summary class="btn small">桥设置与权限说明</summary>
+          <div class="menu static">
+            <div class="inline-form">
+              <label for="bridgeUrl">桥地址</label>
+              <input id="bridgeUrl" type="text" value="http://127.0.0.1:18123" autocomplete="off">
+              <button id="btnBridgeApply" class="btn small">保存并重连</button>
+            </div>
+            <p class="hint">桥仅本机可访问（127.0.0.1）。默认只读；开启后可控制；校准命令永远禁止；停止始终优先。授权不限时，可随时撤销。</p>
+          </div>
+        </details>
+      </section>
+    </section>
+
+    <section class="col right" aria-label="示波屏">
+      <div class="card chart-card card-wave" id="waveCard" data-view="live">
+        <div class="card-head card-head-left">
+          <h2>示波屏</h2>
+          <div class="segmented view-switch" role="group" aria-label="观察对象">
+            <button id="btnViewLive" class="btn small active" data-view="live" aria-pressed="true">实时波形</button>
+            <button id="btnViewCap" class="btn small" data-view="cap" aria-pressed="false">捕获查看器<i id="viewCapDot" class="view-dot hidden" aria-hidden="true"></i></button>
+          </div>
+          <div class="segmented" data-pane="live" role="group" aria-label="实时流档位">
+            <button id="btnStream500" class="btn small" data-cmd="stream 500">500 Hz</button>
+            <button id="btnStreamOff" class="btn small" data-cmd="stream 0">关闭</button>
+            <button id="btnStream1000" class="btn small" data-cmd="stream 1000" title="未上板验收的实验档，默认禁用；确需测试请在「调试命令」中手动发送 stream 1000">1000 Hz（实验档）</button>
+          </div>
+          <div class="segmented" data-pane="live" role="group" aria-label="时间窗口">
+            <button id="btnWin10" class="btn small active" aria-pressed="true">10 秒</button>
+            <button id="btnWin30" class="btn small" aria-pressed="false">30 秒</button>
+          </div>
+          <span class="hint" data-pane="live" id="waveMeta">--</span>
+          <div class="segmented" data-pane="cap" role="group" aria-label="捕获横轴">
+            <button id="btnCapAxisTime" class="btn small active" aria-pressed="true">时间轴（ms）</button>
+            <button id="btnCapAxisIdx" class="btn small" aria-pressed="false">点数轴</button>
+          </div>
+          <span class="hint" data-pane="cap" id="capMeta">--</span>
+          <span id="capViewerState" class="pill neutral" data-pane="cap" title="查看器内是否已有上传完成的捕获数据">查看器 空</span>
+        </div>
+        <div class="chart-wrap wave-wrap screen-surface" data-pane="live">
+          <div class="chart-legend">
+            <span class="lg-item lg-v" id="waveLegendV" role="button" tabindex="0" title="点击显示/隐藏电压通道"><i class="lg-dot"></i>V <strong id="waveLegendVVal">--</strong></span>
+            <span class="lg-item lg-i" id="waveLegendI" role="button" tabindex="0" title="点击显示/隐藏电流通道"><i class="lg-dot"></i>I <strong id="waveLegendIVal">--</strong></span>
+            <span class="lg-stat" id="waveVpp">Vpp --</span>
+            <span class="lg-stat" id="waveIpp">Ipp --</span>
+            <span class="lg-hint">最近 <span id="waveWindowLabel">10</span> s · 右侧 0 s = 最新 · 点击图例切换通道</span>
+          </div>
+          <div id="waveChart" class="chart-host"></div>
+        </div>
+        <div class="chart-wrap cap-wrap screen-surface" data-pane="cap">
+          <div class="chart-legend">
+            <span class="lg-item lg-v"><i class="lg-dot"></i>V</span>
+            <span class="lg-item lg-i"><i class="lg-dot"></i>I</span>
+            <span class="lg-hint">在图上移动鼠标读取该点数值</span>
+          </div>
+          <div id="capChart" class="chart-host"></div>
+        </div>
+        <div class="chart-foot" data-pane="live">
+          <span id="waveStats">窗口 0 点 · 累计 0 帧</span>
+          <span class="info-dot" title="显示抽点（像素桶均值 + min/max 包络）仅用于显示，不改变 CSV 原始数据。">ⓘ</span>
+        </div>
+        <div class="chart-foot cap-foot" data-pane="cap">
+          <span id="capCursor" class="cursor-slot">光标读数：--</span>
+          <span class="cap-foot-right">
+            <span id="capValidation" class="hint">尚未上传捕获数据</span>
+            <button id="btnCapCsv" class="btn small">导出捕获 CSV</button>
+          </span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <details class="diag-drawer" id="diagDrawer">
+    <summary class="diag-summary">
+      <span class="diag-title">诊断与日志</span>
+      <span class="diag-stat"><span class="k">帧</span><span id="diagFrames" class="v">0</span></span>
+      <span class="diag-stat"><span class="k">刷新</span><span id="diagFps" class="v">--</span></span>
+      <span class="diag-stat"><span class="k">CRC 错</span><span id="diagCrc" class="v">0</span></span>
+      <span class="diag-stat"><span class="k">丢帧</span><span id="diagSeqLost" class="v">0</span></span>
+      <span class="diag-toggle" aria-hidden="true"></span>
+    </summary>
+    <div class="diag-body">
+      <div class="diag-col">
+        <h3>设备状态</h3>
+        <div class="status-grid">
+          <div class="field"><span class="k">固件版本</span><span id="stVersion" class="v" title="">--</span></div>
+          <div class="field"><span class="k">状态</span><span id="stState" class="v" title="">--</span></div>
+          <div class="field"><span class="k">故障</span><span id="stFault" class="v" title="">--</span></div>
+          <div class="field"><span class="k">故障累计 FC</span><span id="stFaultCount" class="v" title="">--</span></div>
+          <div class="field"><span class="k">重试计数 R</span><span id="stRetry" class="v" title="">--</span></div>
+          <div class="field"><span class="k">自启动 AS</span><span id="stAS" class="v" title="">--</span></div>
+          <div class="field"><span class="k">电流通道 IV</span><span id="stIV" class="v" title="">--</span></div>
+          <div class="field"><span class="k">电流零点 I0</span><span id="stI0" class="v" title="">--</span></div>
+          <div class="field"><span class="k">电压增益 VG</span><span id="stVG" class="v" title="">--</span></div>
+          <div class="field"><span class="k">电流增益 IG</span><span id="stIG" class="v" title="">--</span></div>
+          <div class="field span2"><span class="k">原始状态行</span><span id="stRaw" class="v raw" title="">--</span></div>
+        </div>
+      </div>
+      <div class="diag-col">
+        <div class="log-head">
+          <h3>链路诊断</h3>
+          <button id="btnDiagRead" class="btn small" data-cmd="diag">读取固件诊断</button>
+        </div>
+        <div class="diag-grid">
+          <div class="diag"><span class="k">序号跳变</span><span id="diagSeqJumps" class="v">0</span></div>
+          <div class="diag"><span class="k">TXDROP</span><span id="diagTxDrop" class="v">--</span></div>
+          <div class="diag"><span class="k">RXDROP</span><span id="diagRxDrop" class="v">--</span></div>
+          <div class="diag"><span class="k">CAPDROP</span><span id="diagCapDrop" class="v">--</span></div>
+          <div class="diag"><span class="k">TICKLOSS</span><span id="diagTickLoss" class="v">--</span></div>
+          <div class="diag"><span class="k">TEXTDROP</span><span id="diagTextDrop" class="v">--</span></div>
+        </div>
+        <p class="hint" id="diagReadAt">TXDROP 等来自固件 diag 回复，尚未读取。</p>
+      </div>
+      <div class="diag-col logs">
+        <div class="log-head">
+          <h3>串口日志</h3>
+          <button id="btnClearLog" class="btn small">清空串口日志</button>
+        </div>
+        <div class="console-box" id="consoleLog" aria-live="polite"></div>
+        <div class="inline-form cmd-line">
+          <span class="prompt">&gt;</span>
+          <input id="cmdInput" type="text" placeholder="输入文本命令后回车，例如：stat / stream 500 / cap arm now" autocomplete="off">
+          <button id="btnCmdSend" class="btn primary">发送</button>
+        </div>
+        <div class="log-head">
+          <h3>事件与审计日志</h3>
+          <span class="log-head-actions">
+            <select id="eventFilter" title="按来源筛选事件">
+              <option value="ALL">全部来源</option>
+              <option value="USER">USER 操作</option>
+              <option value="AI">AI 请求</option>
+              <option value="SYS">SYS 系统</option>
+            </select>
+            <button id="btnClearEvent" class="btn small">清空事件日志</button>
+          </span>
+        </div>
+        <div class="event-box" id="eventLog" aria-live="polite"></div>
+      </div>
+    </div>
+  </details>
+
+  <footer class="foot">
+    <span>静态单页 · 无构建链 · uPlot 1.6.32 本地 vendor（MIT）；校准参数只保存在固件 Flash，本页面不持久化校准值。</span>
+    <span>串口排查：Chrome/Edge 地址栏打开 <code>about://device-log</code></span>
+  </footer>
+
+  <div class="runbar" id="runBar" aria-label="快捷运行条">
+    <span id="runBarState" class="pill neutral">--</span>
+    <button id="runBarStop" class="btn danger" data-cmd="stop">停止</button>
+    <span id="runBarAi" class="pill neutral">AI 只读</span>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="vendor/uplot.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

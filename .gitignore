@@ -1,0 +1,44 @@
+# ---- 本地工具与 IDE 配置 ----
+.archive/
+.codeartsdoer/
+.arts/
+.security/
+.vscode/
+.idea/
+.screenshots/
+.box-agent-scratch/
+
+# ---- Keil MDK 编译产物（可由工程重新构建）----
+05_软件开发/Buck_F103c8t6/MDK-ARM/Buck_F103c8t6/
+05_软件开发/Test_F103c8t6/MDK-ARM/Test_F103c8t6/
+05_软件开发/*/MDK-ARM/*.uvguix.*
+05_软件开发/Buck_F103c8t6/MDK-ARM/startup_stm32f103xb.lst
+
+# ---- 仿真原始结果（体积大，可由脚本重跑生成）----
+*.mat
+*.slx.autosave
+*.slxc
+slprj/
+
+# ---- 日志与临时文件 ----
+*.log
+*.tmp
+*.bak
+*.asv
+*.m~
+~$*
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+
+# ---- 本地 AI/分享工具状态（不入库）----
+.box-agent/
+.trae-html-share-packages/
+
+# ---- 第三方克隆/内嵌 Git 仓库（不入库，需要时按来源自行克隆）----
+00_参考资料/vendor/

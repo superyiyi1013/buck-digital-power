@@ -1,0 +1,23 @@
+function cases = v3_case_defs()
+c = struct();
+c.id = 'base_5V_opt';
+c.note = 'Vin=12V, Vref=5V, 1.5A->3A at 12ms, fault at 16ms, optimized gate logic';
+c.mask = struct('Vref', 5, 'Vin_nom', 12, 'V_ov', 5.5);
+c.blocks = { ...
+    'Vin_12V',   'dc_voltage', 12; ...
+    'R_load1',   'R',          3.333333333333333; ...
+    'R_load2',   'R',          3.333333333333333; ...
+    'R_fault',   'R',          1.111111111111111; ...
+    'Step_load', 'Time',       12e-3; ...
+    'Step_fault','Time',       16e-3};
+c.config = struct('StopTime', 20e-3, 'MaxStep', 1e-7, ...
+    'RelTol', 1e-3, 'Solver', 'ode23tb');
+c2 = c;
+c2.id = 'long_steady_5V';
+c2.note = 'no fault, step 20ms, stop 30ms, optimized gate logic';
+c2.blocks = c.blocks;
+c2.blocks{5,3} = 20e-3;
+c2.blocks{6,3} = 1;
+c2.config.StopTime = 30e-3;
+cases = [c, c2];
+end
