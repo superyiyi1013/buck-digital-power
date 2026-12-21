@@ -4,7 +4,7 @@
 %   cd 04_设计/00_仿真/v4/scripts
 %   run_min_cases
 %
-% 前置：model/buck_closedloop_v4_csd87588n.slx 已由 model/gen_v4_model.m 生成，
+% 前置：model/buck_closedloop_v4_ao4800vb.slx 已由 model/gen_v4_model.m 生成，
 %       或至少是 v3 副本（本脚本会调用 apply_v4_min 写入全部最小集参数）。
 %
 % 输出：
@@ -22,7 +22,7 @@ modelDir = fullfile(v4Dir, 'model');
 outDir = fullfile(v4Dir, 'out');
 caseDir = fullfile(outDir, 'cases_min');
 logDir = fullfile(v4Dir, 'logs');
-mdlPath = fullfile(modelDir, 'buck_closedloop_v4_csd87588n.slx');
+mdlPath = fullfile(modelDir, 'buck_closedloop_v4_ao4800vb.slx');
 
 for d = {outDir, caseDir, logDir}
     if ~isfolder(d{1}), mkdir(d{1}); end

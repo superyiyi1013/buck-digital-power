@@ -2,7 +2,7 @@ function A = v4_check_params(mdl, opts)
 % v4_check_params — 校验 v4 最小仿真集参数是否与现行设计一致
 %
 % 用法：
-%   A = v4_check_params('buck_closedloop_v4_csd87588n');
+%   A = v4_check_params('buck_closedloop_v4_ao4800vb');
 %
 % 说明：
 %   - 只校验“模型身份”参数（Q/C/L/Rshunt/滤波/量化/控制基线），
@@ -21,10 +21,12 @@ end
 A = v4_read_applied(mdl);
 msgs = {};
 
-msgs = chk(msgs, 'Q_HS Rds', A.q_hs_rds, 0.008, opts.RelTol);
-msgs = chk(msgs, 'Q_LS Rds', A.q_ls_rds, 0.0029, opts.RelTol);
+% AO4800-VB（VBsemi 手册）：两管 Rds(on)=22 mΩ @VGS=10V；
+% 体二极管 VSD=0.8 V typ（1.2 V max）；Ron 未单列，按 22 mΩ 近似。
+msgs = chk(msgs, 'Q_HS Rds', A.q_hs_rds, 0.022, opts.RelTol);
+msgs = chk(msgs, 'Q_LS Rds', A.q_ls_rds, 0.022, opts.RelTol);
 msgs = chk(msgs, 'D_BODY Vf', A.body_vf, 0.8, opts.RelTol);
-msgs = chk(msgs, 'D_BODY Ron', A.body_ron, 0.0029, opts.RelTol);
+msgs = chk(msgs, 'D_BODY Ron', A.body_ron, 0.022, opts.RelTol);
 
 tauV = den_tau(A.VoutDen);
 tauI = den_tau(A.IoutDen);

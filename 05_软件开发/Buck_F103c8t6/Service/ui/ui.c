@@ -248,7 +248,7 @@ static const UiFaultText_t s_fault_text[6] = {
     { "?    ", "CAUSE: UNKNOWN",        "CHECK LOAD / WIRING" },
     { "OC-HW", "CAUSE: BKIN SHUTOFF",   "CHECK LOAD / WIRING" },
     { "OC-SW", "CAUSE: SW BACKUP 3.8A", "CHECK LOAD / WIRING" }, /* 用户要求修改，原 4.5A */
-    { "OT   ", "CAUSE: TEMP > 80C",     "WAIT COOL DOWN" },
+    { "OT   ", "CAUSE: TEMP > 83C",     "WAIT COOL DOWN" },
     { "NTC  ", "CAUSE: NTC OPEN/SHORT", "CHECK NTC / WIRING" },
     { "ADC  ", "CAUSE: ADC ERROR",      "CHECK ADC / RESET" }
 };
@@ -258,11 +258,12 @@ static const char *const s_state_name[5] = {
 };
 
 /* 硬编码文案与保护阈值同步约束：阈值改动时此处编译报错，提示同步改文案
- * （"LIM 3.3A" / "OC 3.8A" / "CAUSE: TEMP > 80C"）。
- * 用户要求修改：限流/后备阈值 3.6 A/4.5 A -> 3.3 A/3.8 A（2026-12-16）。 */
+ * （"LIM 3.3A" / "OC 3.8A" / "CAUSE: TEMP > 83C"）。
+ * 用户要求修改：限流/后备阈值 3.6 A/4.5 A -> 3.3 A/3.8 A（2026-12-16）。
+ * v4.4：过温阈值按显示校准后温度改为 2348（显示 >83.0 ℃ 持续 60 s 关断）。 */
 typedef char ui_threshold_text_check[
     ((PROTECT_OC_LIMIT_MA == 3300U) && (PROTECT_OC_BACKUP_MA == 3800U) &&
-     (PROTECT_OT_TRIP_CODE == 2291U)) ? 1 : -1];
+     (PROTECT_OT_TRIP_CODE == 2348U)) ? 1 : -1];
 
 /* 6x8 白色 21 字符定宽整行输出（常量文本用） */
 static void ui_text6(uint8_t x, uint8_t y, const char *s)
@@ -356,10 +357,16 @@ static void ui_render_home(const UiModel_t *m)
     ui_l_ch('%');
     ui_show(60U, 0U, BSP_OLED_FONT_6X8, 1U, 5U);
 
-    /* 温度右对齐到 6 字符槽 x=91..126（5 字符时文本落在 x=97） */
+    /* 温度右对齐到 6 字符槽 x=91..126（5 字符时文本落在 x=97）；
+     * v4.4：过温报警（>=82.0 ℃）时 500 ms 交替显示正常温度与 HOT */
     ui_l_temp(m->temp_deci_c);
     s_line[s_pos] = '\0';
     BSP_OLED_FillRect(91U, 0U, 126U, 7U, 0U);
+    if ((m->temp_alarm != 0U) && (((m->now_ms / 500U) & 1U) != 0U)) {
+        s_pos = 0U;
+        ui_l_str("HOT");
+        s_line[s_pos] = '\0';
+    }
     BSP_OLED_ShowStringEx((uint8_t)(127U - (uint8_t)(s_pos * 6U)), 0U, s_line, BSP_OLED_FONT_6X8, 1U);
     s_pos = 0U;
 
@@ -656,15 +663,21 @@ static void ui_render_fault(const UiModel_t *m)
     ui_l_temp(temp);
     ui_show(0U, 18U, BSP_OLED_FONT_6X8, 1U, 21U);
 
-    ui_l_str("RETRY ");
-    ui_l_u32((uint32_t)m->retry_count);
-    ui_l_str("/3 ");
-    if (m->state == (uint8_t)APP_STATE_FAULT_LOCKED) {
-        ui_l_str("LOCKED");
+    if ((code == PROTECT_FAULT_OT) &&
+        (m->state == (uint8_t)APP_STATE_FAULT_RETRY)) {
+        /* v4.4：过温等待冷却，<=80.0 ℃ 自动重启（不占重试锁存） */
+        ui_text6(0U, 26U, "OT COOLING  AUTO");
     } else {
-        ui_l_str("RETRYING");
+        ui_l_str("RETRY ");
+        ui_l_u32((uint32_t)m->retry_count);
+        ui_l_str("/3 ");
+        if (m->state == (uint8_t)APP_STATE_FAULT_LOCKED) {
+            ui_l_str("LOCKED");
+        } else {
+            ui_l_str("RETRYING");
+        }
+        ui_show(0U, 26U, BSP_OLED_FONT_6X8, 1U, 21U);
     }
-    ui_show(0U, 26U, BSP_OLED_FONT_6X8, 1U, 21U);
 
     ui_text6(0U, 34U, s_fault_text[code].action);
 
@@ -737,6 +750,7 @@ void UI_Collect(UiModel_t *m)
     m->last_fault = APP_STATE_GetFaultCode();
     m->retry_count = APP_STATE_GetRetryCount();
     m->current_limit = PROTECT_IsCurrentLimit();
+    m->temp_alarm = PROTECT_IsTempAlarm();
     m->now_ms = BSP_Tick_GetMs();
     m->adc_conv_count = BSP_ADC_GetConvCount();
     BSP_UART_GetStats(&st);

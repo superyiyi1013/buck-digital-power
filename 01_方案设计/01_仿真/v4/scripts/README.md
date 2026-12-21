@@ -50,7 +50,7 @@ run_min_cases
 
 ## 输入与输出
 
-- 输入模型：`../model/buck_closedloop_v4_csd87588n.slx`
+- 输入模型：`../model/buck_closedloop_v4_ao4800vb.slx`
 - 输出数据：`../out/cases_min/*.mat`、`../out/summary_min.csv`、`../out/run_info_min.json`
 - 运行日志：`../logs/run_min_*.log`
 

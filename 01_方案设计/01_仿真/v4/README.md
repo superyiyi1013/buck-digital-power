@@ -1,6 +1,6 @@
 # 00_仿真 / v4（最小仿真集）
 
-> 状态：2026-11-26 改造为**最小仿真集**。脚本已就位，**本轮未运行 MATLAB**；`out/` 中 2026-11-25 的试点是旧口径，只作历史，不得引用。
+> 状态：2026-11-26 改造为**最小仿真集**；2026-12-21 器件参数由 CSD87588N 切换为 **AO4800-VB**（22 mΩ）。脚本已就位，**尚未运行 MATLAB**；`out/` 中 2026-11-25 的试点是旧口径，只作历史，不得引用。
 > 输入：`../v3/`（只读，未修改）。v4 从 v3 复制，只改最小集参数，不复现整板。
 
 ## 1. 这版做什么
@@ -32,8 +32,8 @@ v4 不再追求“和整板完全一致”，只回答 5 个必须问题：
 
 | 项 | 取值 | 说明 |
 |---|---:|---|
-| `Q_HS` / `Q_LS` Rds | 8 mΩ / 2.9 mΩ | CSD87588N，TI SLPS384D 典型值 |
-| `D_BODY` | 0.8 V / 2.9 mΩ | 同步管体二极管 |
+| `Q_HS` / `Q_LS` Rds | 22 mΩ / 22 mΩ | AO4800-VB（SO-8 双 N），手册 22 mΩ @VGS=10 V |
+| `D_BODY` | 0.8 V / 22 mΩ | 同步管体二极管（VSD 0.8 V typ，Ron 按 Rds 近似） |
 | `VoutFilt` | 71.7 kHz（τ=2.22 µs） | R16/R17/C123 戴维南 222 Ω + 10 nF |
 | `IoutFilt` | 48.2 kHz（τ=3.30 µs） | R65 1 kΩ + C127 3.3 nF |
 | `C_374uF` | 374 µF，ESR 10 mΩ / 50 mΩ | 330 µF+2×22 µF 的集总等效 |
@@ -48,10 +48,11 @@ v4/
 ├─ README.md
 ├─ model/
 │  ├─ README.md
-│  ├─ buck_closedloop_v4_csd87588n.slx   # 旧副本；运行 gen_v4_model 后才固化最小集参数
-│  ├─ gen_v4_model.m                     # 复制 v3 → 固化 CSD/滤波/ESR/延迟
-│  ├─ apply_v4_min.m                     # 最小集参数入口（CSD+滤波+ESR+t_fast）
-│  ├─ apply_csd87588n.m                  # 仅 CSD 参数，被 apply_v4_min 调用
+│  ├─ buck_closedloop_v4_ao4800vb.slx    # v4 模型（已固化 AO4800-VB 最小集参数）
+│  ├─ gen_v4_model.m                     # 复制 v3 → 固化 AO4800-VB/滤波/ESR/延迟
+│  ├─ apply_v4_min.m                     # 最小集参数入口（AO4800-VB+滤波+ESR+t_fast）
+│  ├─ apply_ao4800vb.m                   # 仅 AO4800-VB 参数，被 apply_v4_min 调用
+│  ├─ apply_csd87588n.m                  # 历史：仅 CSD87588N 参数，历史脚本使用
 │  ├─ v4_check_params.m                  # 参数一致性校验，不一致直接报错
 │  ├─ v4_read_applied.m                  # 读取当前生效参数
 │  └─ v4_apply_baseline.m                # 逐工况复位
@@ -103,7 +104,7 @@ run_all
 
 `run_all` 先调用 `model/gen_v4_model.m` 复制 v3 并固化最小集参数，再调用 `run_min_cases.m`。
 `gen_v4_model` 和 `run_min_cases` 都会调用 `v4_check_params`；模型参数不一致会在开跑前报错，不会带着错误模型跑完 11 个工况。
-本轮施工**不运行 MATLAB**；首次运行前，`model/` 里的 `.slx` 仍是旧副本（27 mΩ/旧滤波），运行后才会变成 v4 最小集模型。
+本轮施工**不运行 MATLAB**；首次运行 `gen_v4_model` 时会从 v3 复制并固化 v4 最小集参数（AO4800-VB/滤波/ESR/延迟）。
 
 ## 6. 判据
 

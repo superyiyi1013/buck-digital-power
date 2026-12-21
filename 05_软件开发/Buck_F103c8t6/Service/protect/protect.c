@@ -6,7 +6,9 @@ static volatile uint8_t  s_fault_code;
 static volatile uint8_t  s_current_limit;
 static volatile uint16_t s_fault_count;
 static volatile uint8_t  s_oc_cnt;
-static volatile uint8_t  s_ot_cnt;
+static volatile uint16_t s_ot_cnt;      /* v4.4：过温持续计时（100 Hz 拍，饱和 6000=60 s） */
+static volatile uint8_t  s_temp_alarm;  /* v4.4：过温报警标志（仅提示，不关断） */
+static volatile uint8_t  s_output_active; /* v4.4：状态机同步，SOFT_START/RUN 带载中 */
 static volatile uint16_t s_temp_div;
 
 static void protect_set_fault(uint8_t code)
@@ -26,6 +28,8 @@ void PROTECT_Init(void)
     s_fault_count = 0U;
     s_oc_cnt = 0U;
     s_ot_cnt = 0U;
+    s_temp_alarm = 0U;
+    s_output_active = 0U;
     s_temp_div = 0U;
     BSP_PWM_ClearBreak();
 }
@@ -53,27 +57,45 @@ void PROTECT_OnAdc(uint16_t iout_ma, uint16_t ntc_raw)
         s_oc_cnt--;
     }
 
-    /* 4) 温度：20 kHz 采样，200 次 = 10 ms -> 100 Hz 判决 */
+    /* 4) 温度：20 kHz 采样，200 次 = 10 ms -> 100 Hz 判决（v4.4） */
     s_temp_div++;
     if (s_temp_div >= 200U) {
         s_temp_div = 0U;
 
-        /* 70 ℃ 恢复：无其它故障时允许退出 OT 故障（APP_STATE 再走重试） */
+        /* 4.1) 过温报警回差：显示 >=82.0（raw<=2423）置报警，<=81.0（raw>=2484）清；
+         *      仅提示不关断；开短路时同样走到这里，随后故障码 4 覆盖判决 */
+        if (ntc_raw <= PROTECT_TEMP_ALARM_CODE) {
+            s_temp_alarm = 1U;
+        } else if (ntc_raw >= PROTECT_TEMP_ALARM_CLR_CODE) {
+            s_temp_alarm = 0U;
+        }
+
+        /* 4.2) OT 自动清：冷却到显示 <=80.0（raw>=2551）清故障，
+         *      由状态机在 FAULT_RETRY 内自动重启（不占 3 次重试锁存） */
         if ((s_fault_code == PROTECT_FAULT_OT) && (ntc_raw >= PROTECT_OT_RECOVER_CODE)) {
             s_fault_code = PROTECT_FAULT_NONE;
             s_ot_cnt = 0U;
         }
 
+        /* 4.3) NTC 开路/短路：故障码 4，同时清过温计时 */
         if ((ntc_raw >= PROTECT_NTC_OPEN_CODE) || (ntc_raw <= PROTECT_NTC_SHORT_CODE)) {
             protect_set_fault(PROTECT_FAULT_NTC);
-        } else if (ntc_raw <= PROTECT_OT_TRIP_CODE) {
-            if (s_ot_cnt < 3U) {
-                s_ot_cnt++;
+            s_ot_cnt = 0U;
+        } else if (s_output_active != 0U) {
+            /* 4.4) 过温持续计时：DISABLED/故障期间不计数；
+             *      显示 >83.0（raw<=2348）每 100 Hz 计 1 次，6000 次=60 s 关断；
+             *      任一次回落到 <=83.0（raw>2348）清零重计 */
+            if (ntc_raw <= PROTECT_OT_TRIP_CODE) {
+                if (s_ot_cnt < PROTECT_OT_HOLD_TICKS) {
+                    s_ot_cnt++;
+                }
+                if (s_ot_cnt >= PROTECT_OT_HOLD_TICKS) {
+                    protect_set_fault(PROTECT_FAULT_OT);
+                }
+            } else {
+                s_ot_cnt = 0U;
             }
-            if (s_ot_cnt >= 3U) {
-                protect_set_fault(PROTECT_FAULT_OT);
-            }
-        } else if (ntc_raw >= PROTECT_OT_RECOVER_CODE) {
+        } else {
             s_ot_cnt = 0U;
         }
     }
@@ -100,8 +122,19 @@ void PROTECT_ClearFault(void)
     s_current_limit = 0U;
     s_oc_cnt = 0U;
     s_ot_cnt = 0U;
+    s_temp_alarm = 0U;
     s_temp_div = 0U;
     BSP_PWM_ClearBreak();
+}
+
+void PROTECT_SetOutputActive(uint8_t active)
+{
+    s_output_active = (active != 0U) ? 1U : 0U;
+}
+
+uint8_t PROTECT_IsTempAlarm(void)
+{
+    return s_temp_alarm;
 }
 
 uint16_t PROTECT_GetFaultCount(void)

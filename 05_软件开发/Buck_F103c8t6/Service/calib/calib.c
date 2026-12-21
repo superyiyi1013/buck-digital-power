@@ -79,8 +79,41 @@ uint16_t CALIB_GetIGainPermille(void)
 /* ---------- NTC 温度查表（脚本生成，禁止手改）----------
  * R_ntc = 10000*raw/(4095-raw)；T(K)=1/(1/298.15 + ln(R/100000)/3950)
  * 覆盖 -20~110 ℃、步进 5 ℃、共 27 点；raw 升序（温度降序），线性插值。
- * 仅用于人读显示，不参与保护判决（保护仍用 2291/2611/4000/41 码值）。
- * 自检：CALIB_NtcTempDeciC(3804) = 190 (19.0 ℃)。 */
+ * v4.3 显示校准：在查表插值结果上叠加 4 点分段线性修正（整数、仅显示用，
+ * 不参与保护判决；保护仍用 2291/2611/4000/41 码值）。
+ * 锚点（查表 t -> 热成像参考，2026-12-21 热成像实测）：
+ *   (267,230) 未启动 23.0 ℃、(412,510) 5Ω/1.03A 51.0 ℃、
+ *   (507,700) 2Ω +1:00 70.0 ℃、(549,720) +1:50 72.0 ℃；区间外为外推。
+ * 自检：CALIB_NtcTempDeciC(3804) = 153 (15.3 ℃)（查表 190 → 190-37=153）。 */
+
+/* v4.3 显示校准：查表温度 t（0.1 ℃）-> 修正后显示温度（0.1 ℃）。
+ * t<=267 → t-37；267<t<412 → (267,230)-(412,510) 线性；
+ * 412<=t<=507 → (412,510)-(507,700) 线性；507<t<549 → (507,700)-(549,720) 线性；
+ * t>=549 → 720+(t-549)*476/1000。全整数运算（int32_t 中间量，向零截断）。
+ * 仅修正人读显示，保护判决用原始码，不受本函数影响。 */
+static int16_t ntc_display_corr(int16_t t)
+{
+    int32_t d;
+    int32_t out;
+
+    if (t <= 267) {
+        out = (int32_t)t - 37;
+    } else if (t < 412) {
+        d = (int32_t)t - 267;
+        out = 230 + (d * 280) / 145;
+    } else if (t <= 507) {
+        d = (int32_t)t - 412;
+        out = 510 + (d * 190) / 95;
+    } else if (t < 549) {
+        d = (int32_t)t - 507;
+        out = 700 + (d * 20) / 42;
+    } else {
+        d = (int32_t)t - 549;
+        out = 720 + (d * 476) / 1000;
+    }
+    return (int16_t)out;
+}
+
 typedef struct {
     uint16_t raw;
     int16_t  temp_deci_c;
@@ -130,10 +163,10 @@ int16_t CALIB_NtcTempDeciC(uint16_t raw)
         return NTC_TEMP_INVALID;          /* 开路 / 短路 */
     }
     if (raw <= s_ntc_table[0].raw) {
-        return s_ntc_table[0].temp_deci_c;
+        return ntc_display_corr(s_ntc_table[0].temp_deci_c);
     }
     if (raw >= s_ntc_table[NTC_TABLE_LEN - 1U].raw) {
-        return s_ntc_table[NTC_TABLE_LEN - 1U].temp_deci_c;
+        return ntc_display_corr(s_ntc_table[NTC_TABLE_LEN - 1U].temp_deci_c);
     }
     for (i = 0U; i < (uint8_t)(NTC_TABLE_LEN - 1U); i++) {
         r0 = (int32_t)s_ntc_table[i].raw;
@@ -141,7 +174,7 @@ int16_t CALIB_NtcTempDeciC(uint16_t raw)
         if ((raw >= r0) && (raw <= r1)) {
             t0 = (int32_t)s_ntc_table[i].temp_deci_c;
             t1 = (int32_t)s_ntc_table[i + 1U].temp_deci_c;
-            return (int16_t)(t0 + ((t1 - t0) * ((int32_t)raw - r0)) / (r1 - r0));
+            return ntc_display_corr((int16_t)(t0 + ((t1 - t0) * ((int32_t)raw - r0)) / (r1 - r0)));
         }
     }
     return NTC_TEMP_INVALID;

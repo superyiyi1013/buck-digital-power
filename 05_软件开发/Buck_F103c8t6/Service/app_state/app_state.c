@@ -95,8 +95,25 @@ void APP_STATE_Task(uint32_t now_ms)
         return;
     }
 
+    /* v4.4：向保护层同步带载状态（SOFT_START/RUN 才计过温关断计时；
+     * DISABLED/FAULT_RETRY/FAULT_LOCKED 一律 0） */
+    PROTECT_SetOutputActive((s_state == APP_STATE_SOFT_START) ||
+                            (s_state == APP_STATE_RUN));
+
     /* 故障重试：100 ms 后清除故障并重新软启动；超 3 次锁存 */
     if (s_state == APP_STATE_FAULT_RETRY) {
+        if (s_last_fault == PROTECT_FAULT_OT) {
+            /* v4.4 过温：冷却到显示 <=80.0 ℃ 由 PROTECT 自动清故障，
+             * 之后自动重启；不占 3 次重试锁存，不强行 100 ms 重启 */
+            if (PROTECT_GetFaultCode() == PROTECT_FAULT_NONE) {
+                CTRL_PI_Start();
+                s_state = APP_STATE_SOFT_START;
+                s_retry_count = 0U;
+            }
+            BSP_LED_Set(BSP_LED_RUN, (uint8_t)(((now_ms / 250U) & 1U) != 0U));
+            BSP_LED_Set(BSP_LED_FAULT, (uint8_t)(((now_ms / 100U) & 1U) != 0U));
+            return;
+        }
         if ((now_ms - s_retry_time) >= APP_STATE_RETRY_DELAY_MS) {
             PROTECT_ClearFault();
             CTRL_PI_Start();
@@ -110,6 +127,17 @@ void APP_STATE_Task(uint32_t now_ms)
     if (PROTECT_HasFault() != 0U) {
         CTRL_PI_Stop();
         s_last_fault = PROTECT_GetFaultCode();
+        if (s_last_fault == PROTECT_FAULT_OT) {
+            /* v4.4 过温：故障已置（>83 ℃ 持续 60 s）；进入冷却等待自动重启。
+             * 用户已手动停止（DISABLED）则保持停止，不自动启动。 */
+            if (s_state != APP_STATE_DISABLED) {
+                s_retry_time = now_ms;
+                s_state = APP_STATE_FAULT_RETRY;
+            }
+            BSP_LED_Set(BSP_LED_RUN, 0U);
+            BSP_LED_Set(BSP_LED_FAULT, 1U);
+            return;
+        }
         if (s_retry_count < APP_STATE_RETRY_MAX) {
             s_retry_count++;
             s_retry_time = now_ms;

@@ -1,7 +1,7 @@
 import { SerialLink } from './serial.js';
 import { ProtocolParser } from './protocol.js';
 import { LineChart, CHART_COLORS } from './chart.js';
-import { formatNtc } from './ntc.js';
+import { formatNtc, ntcTempDeciC } from './ntc.js';
 import { CommandBus } from './command_bus.js';
 import { BridgeClient } from './bridge.js';
 
@@ -374,7 +374,12 @@ function handleStatusLine(line) {
   $('dashSource').title = line;
   if (ntc != null) {
     $('dashTemp').textContent = formatNtc(ntc);
-    $('dashTemp').title = `NTC=${ntc}（前端按固件同表换算，仅显示用）`;
+    /* v4.4：修正后显示 >=82.0 ℃ 加高温报警样式 */
+    const tempDeci = ntcTempDeciC(ntc);
+    const hot = tempDeci != null && tempDeci >= 820;
+    $('dashTemp').classList.toggle('hot', hot);
+    $('dashTemp').title = `NTC=${ntc}（前端按固件同表换算，仅显示用）` +
+      (hot ? '；高温报警（>=82.0 ℃）' : '');
   }
   updateFreshnessUi();
   applyUiState();
@@ -1825,6 +1830,7 @@ function resetSessionOnConnect() {
   $('dashD').textContent = '--';
   $('dashVref').textContent = '--';
   $('dashTemp').textContent = '--';
+  $('dashTemp').classList.remove('hot');
   $('dashSource').textContent = '--';
   $('dashSource').title = '';
   const kpiState = $('kpiState');

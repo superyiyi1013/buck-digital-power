@@ -1,8 +1,8 @@
 function apply_v4_min(mdl, opts)
-% apply_v4_min — 最小仿真集参数：CSD87588N + 现行反馈滤波 + 输出电容 ESR + 保护等效延迟
+% apply_v4_min — 最小仿真集参数：AO4800-VB + 现行反馈滤波 + 输出电容 ESR + 保护等效延迟
 %
 % 用法：
-%   apply_v4_min('buck_closedloop_v4_csd87588n');
+%   apply_v4_min('buck_closedloop_v4_ao4800vb');
 %   apply_v4_min(mdl, struct('Cesr', 0.05, 't_fast', 2e-6));
 %
 % 说明：
@@ -45,7 +45,7 @@ for k = 1:numel(required)
     end
 end
 
-apply_csd87588n(mdl);
+apply_ao4800vb(mdl);
 
 set_param([mdl '/C_374uF'], 'r', num2str(opts.Cesr, '%.10g'));
 set_param([mdl '/Ctrl/VoutFilt'], 'Denominator', ...

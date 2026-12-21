@@ -31,6 +31,7 @@ typedef struct {
     uint16_t fault_count;       /* PROTECT_GetFaultCount() */
     uint32_t oled_err_count;    /* BSP_OLED_GetErrorCount() */
     uint8_t  i_valid;           /* CALIB_IsIValid()：0=电流通道不可信 */
+    uint8_t  temp_alarm;        /* v4.4：PROTECT_IsTempAlarm() 过温报警（仅提示） */
 } UiModel_t;
 
 void UI_Init(void);
